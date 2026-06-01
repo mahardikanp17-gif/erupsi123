@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Volcano Survival 3D</title>
+<style>
+body { margin:0; overflow:hidden; font-family:Arial; }
+#ui{
+    position:absolute;
+    top:10px;
+    left:10px;
+    color:white;
+    background:rgba(0,0,0,.5);
+    padding:10px;
+    z-index:100;
+}
+button{
+    margin-top:4px;
+}
+</style>
+</head>
+<body>
+
+<div id="ui">
+    <div>Ketinggian: <span id="alt">0</span> mdpl</div>
+    <div>Status: <span id="status">Mendaki</span></div>
+    <button onclick="erupt()">🌋 Erupsi</button>
+    <button onclick="toggleDay()">🌞/🌙</button>
+    <br><br>
+    WASD = Jalan<br>
+    Mouse = Lihat sekitar<br>
+    Klik layar untuk aktifkan kamera
+</div>
+
+<script type="module">
+
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+import { PointerLockControls } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/PointerLockControls.js";
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+
+const camera = new THREE.PerspectiveCamera(
+75,
+window.innerWidth/window.innerHeight,
+0.1,
+1000
+);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth,window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const controls = new PointerLockControls(camera,document.body);
+
+document.body.addEventListener("click",()=>{
+    controls.lock();
+});
+
+camera.position.set(0,3,40);
+
+const light = new THREE.DirectionalLight(0xffffff,2);
+light.position.set(20,50,20);
+scene.add(light);
+
+const ambient = new THREE.AmbientLight(0xffffff,0.6);
+scene.add(ambient);
+
+const ground = new THREE.Mesh(
+new THREE.PlaneGeometry(500,500),
+new THREE.MeshLambertMaterial({color:0x3f7d3f})
+);
+ground.rotation.x = -Math.PI/2;
+scene.add(ground);
+
+const mountain = new THREE.Mesh(
+new THREE.ConeGeometry(35,60,64),
+new THREE.MeshLambertMaterial({color:0x666666})
+);
+mountain.position.y = 30;
+scene.add(mountain);
+
+const crater = new THREE.Mesh(
+new THREE.CylinderGeometry(6,8,5,32),
+new THREE.MeshLambertMaterial({color:0x222222})
+);
+crater.position.y = 58;
+scene.add(crater);
+
+const particles = [];
+
+function makeAsh(){
+
+    for(let i=0;i<400;i++){
+
+        const p = new THREE.Mesh(
+            new THREE.SphereGeometry(0.2,4,4),
+            new THREE.MeshBasicMaterial({color:0x444444})
+        );
+
+        p.position.set(
+            (Math.random()-0.5)*4,
+            60,
+            (Math.random()-0.5)*4
+        );
+
+        p.vx=(Math.random()-0.5)*0.1;
+        p.vy=Math.random()*0.4+0.2;
+        p.vz=(Math.random()-0.5)*0.1;
+
+        particles.push(p);
+        scene.add(p);
+    }
+}
+
+window.erupt = ()=>{
+
+    makeAsh();
+
+    document.getElementById("status").textContent =
+    "ERUPSI!";
+};
+
+let night=false;
+
+window.toggleDay = ()=>{
+
+    night=!night;
+
+    if(night){
+        scene.background =
+        new THREE.Color(0x000022);
+
+        ambient.intensity=0.2;
+        light.intensity=0.3;
+    }else{
+        scene.background =
+        new THREE.Color(0x87ceeb);
+
+        ambient.intensity=0.6;
+        light.intensity=2;
+    }
+};
+
+const keys={};
+
+addEventListener("keydown",e=>{
+    keys[e.key.toLowerCase()]=true;
+});
+
+addEventListener("keyup",e=>{
+    keys[e.key.toLowerCase()]=false;
+});
+
+function animate(){
+
+requestAnimationFrame(animate);
+
+if(keys["w"]) controls.moveForward(0.3);
+if(keys["s"]) controls.moveForward(-0.3);
+if(keys["a"]) controls.moveRight(-0.3);
+if(keys["d"]) controls.moveRight(0.3);
+
+for(let i=particles.length-1;i>=0;i--){
+
+    const p=particles[i];
+
+    p.position.x += p.vx;
+    p.position.y += p.vy;
+    p.position.z += p.vz;
+
+    p.vy -= 0.003;
+
+    if(p.position.y<0){
+
+        scene.remove(p);
+        particles.splice(i,1);
+    }
+}
+
+const dist = camera.position.distanceTo(
+new THREE.Vector3(0,60,0)
+);
+
+if(dist < 20){
+
+document.getElementById("status").textContent =
+"☠ Terkena awan panas!";
+}
+
+const altitude =
+Math.max(0,Math.round(camera.position.y*100));
+
+document.getElementById("alt").textContent =
+altitude;
+
+renderer.render(scene,camera);
+}
+
+animate();
+
+window.addEventListener("resize",()=>{
+
+camera.aspect=
+window.innerWidth/window.innerHeight;
+
+camera.updateProjectionMatrix();
+
+renderer.setSize(
+window.innerWidth,
+window.innerHeight
+);
+
+});
+
+</script>
+</body>
+</html>
